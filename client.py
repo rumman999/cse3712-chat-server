@@ -35,6 +35,7 @@ ADDR = (SERVER, PORT)
 # Socket Initialization
 # ---------------------------------------------------------------------------
 # AF_INET = IPv4, SOCK_STREAM = TCP (reliable, ordered byte stream).
+exit_event = threading.Event()
 client = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
 client.connect(ADDR)
 
@@ -87,6 +88,8 @@ def receive_messages():
             message = client.recv(message_length).decode(FORMAT)
             safe_print(message)
         except Exception:
+            if exit_event.is_set():
+                break
             print("\r\033[K[DISCONNECTED] Connection to server lost.")
             os._exit(0)
 
@@ -121,7 +124,7 @@ username = input("Enter your username: ")
 send(username)
 
 print(f"[CONNECTED] Joined as '{username}'. Type messages below.")
-print("[COMMANDS] /msg <user> <message> | /group <user1,user2> <message> | /users | !dc")
+print("[COMMANDS] /msg <user> <message> | /group <user1,user2> <message> | /users | !dc\n")
 
 # Spawn the receiver as a daemon thread. Daemon threads are terminated
 # automatically when the main thread exits, so no explicit join() or
@@ -138,6 +141,7 @@ while True:
 
         if msg == DISCONNECT_MESSAGE:
             send(msg)
+            exit_event.set()
             client.close()
             sys.exit(0)
 
@@ -147,5 +151,6 @@ while True:
         # Ctrl+C or piped stdin EOF — send a clean disconnect to the server
         # so it can notify other users, then exit gracefully.
         send(DISCONNECT_MESSAGE)
+        exit_event.set()
         client.close()
         sys.exit(0)
